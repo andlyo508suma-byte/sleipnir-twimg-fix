@@ -2,22 +2,38 @@
 // @name Chapi Global Ad Diagnostic
 // @name:ja チャピ 全サイト広告診断
 // @author Chapi
-// @description:ja 広告枠の構造を調べるだけ。削除・外部送信なし。
+// @description:ja ボタンを押した時だけ広告候補を読み取り。ページのタップ・リンクには干渉しない。
 // @include https://*/*
 // @include http://*/*
-// @version 1.0.0
+// @version 2.0.0
 // ==/UserScript==
 (function(){
 'use strict';
 if(window.top!==window.self)return;
-var panel,glass,output,records=[];
-function btn(t,f){var b=document.createElement('button');b.type='button';b.textContent=t;b.style.cssText='font:14px sans-serif!important;padding:8px!important;background:white!important;color:black!important;border:1px solid #555!important;margin:2px!important';b.onclick=function(e){e.preventDefault();e.stopPropagation();f();};return b;}
-function hostPath(v){try{var u=new URL(v,location.href);return u.protocol==='http:'||u.protocol==='https:'?u.hostname+u.pathname.slice(0,180):u.protocol;}catch(e){return '';}}
-function desc(e){var r=e.getBoundingClientRect(),s=getComputedStyle(e),a={tag:e.tagName,id:e.id||'',cls:typeof e.className==='string'?e.className.slice(0,160):'',rect:[r.left,r.top,r.width,r.height].map(Math.round),position:s.position,zIndex:s.zIndex,display:s.display,visibility:s.visibility};['src','href','data-src','data','srcset'].forEach(function(k){var v=e.getAttribute(k);if(v)a[k]=hostPath(v);});if(e.getAttribute('data-ad-slot'))a.adSlot=e.getAttribute('data-ad-slot');if(s.backgroundImage!=='none'){var m=s.backgroundImage.match(/url\(["']?([^"')]+)/);if(m)a.background=hostPath(m[1]);}return a;}
-function inspect(x,y){var stack=document.elementsFromPoint?document.elementsFromPoint(x,y):[document.elementFromPoint(x,y)],out=[];stack.slice(0,5).forEach(function(e){var chain=[];for(var i=0;e&&i<6;i++,e=e.parentElement){chain.push(desc(e));if(e===document.body)break;}out.push(chain);});return out;}
-function closeGlass(){if(glass&&glass.parentNode)glass.parentNode.removeChild(glass);glass=null;}
-function pick(){closeGlass();glass=document.createElement('div');glass.style.cssText='position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;z-index:2147483646!important;background:transparent!important;touch-action:none!important';document.body.appendChild(glass);panel.firstChild.textContent='広告の中央をタップ';glass.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();var x=e.clientX,y=e.clientY;closeGlass();try{if(records.length>=8)records.shift();records.push({point:[x,y],layers:inspect(x,y)});panel.firstChild.textContent='取得 '+records.length+'件';}catch(err){panel.firstChild.textContent='診断エラー '+String(err);}},true);}
-function report(){closeGlass();if(output&&output.parentNode)output.parentNode.removeChild(output);output=document.createElement('div');output.style.cssText='position:fixed!important;top:5%!important;left:3%!important;width:94%!important;z-index:2147483647!important;background:white!important;color:black!important;padding:5px!important;box-sizing:border-box!important';var t=document.createElement('textarea');t.style.cssText='width:100%!important;height:65vh!important;font:12px monospace!important;color:black!important;background:white!important';t.value=JSON.stringify({host:location.hostname,path:location.pathname,viewport:[innerWidth,innerHeight],dpr:devicePixelRatio,visualViewport:window.visualViewport?{width:visualViewport.width,height:visualViewport.height,scale:visualViewport.scale}:null,points:records},null,1);t.readOnly=true;output.appendChild(t);output.appendChild(btn('コピー',function(){t.focus();t.select();t.setSelectionRange(0,t.value.length);try{if(document.execCommand('copy')){panel.firstChild.textContent='コピー済';return;}}catch(e){}panel.firstChild.textContent='選択済・手動コピー';}));output.appendChild(btn('全選択',function(){t.focus();t.select();t.setSelectionRange(0,t.value.length);}));output.appendChild(btn('閉じる',function(){output.parentNode.removeChild(output);output=null;}));document.body.appendChild(output);}
-function start(){if(panel||!document.body)return;panel=document.createElement('div');panel.style.cssText='position:fixed!important;right:0!important;top:30%!important;z-index:2147483647!important;background:#333!important;color:white!important;font:13px sans-serif!important;padding:3px!important';var label=document.createElement('div');label.textContent='広告診断 v1.0';label.style.fontSize='10px';panel.appendChild(label);var controls=document.createElement('div');controls.style.display='none';panel.appendChild(btn('診断',function(){controls.style.display=controls.style.display==='none'?'block':'none';}));controls.appendChild(btn('広告を指定',pick));controls.appendChild(btn('結果',report));controls.appendChild(btn('取消',function(){closeGlass();}));controls.appendChild(btn('記録クリア',function(){records=[];label.textContent='広告診断 v1.0';}));panel.appendChild(controls);document.body.appendChild(panel);}
-if(document.body)start();else document.addEventListener('DOMContentLoaded',start);window.addEventListener('load',start);
+var panel, result;
+var id='chapi-global-diagnostic-v2';
+var adPattern=/(?:^|[\s_-])(?:ad|ads|advertisement|banner|overlay|anchor|sticky|affiliate|rn-slot)(?:$|[\s_-])|googlesyndication|doubleclick|re-n-ai\.com|google_ads|adstir|admax|imobile|adservice/i;
+function safeUrl(v){try{var u=new URL(v,location.href);return /^https?:$/.test(u.protocol)?u.hostname+u.pathname.slice(0,140):u.protocol;}catch(e){return '';}}
+function info(e){var r=e.getBoundingClientRect(),s=getComputedStyle(e),o={tag:e.tagName,id:(e.id||'').slice(0,100),cls:(typeof e.className==='string'?e.className:'').slice(0,120),rect:[r.left,r.top,r.width,r.height].map(Math.round),position:s.position,z:s.zIndex};
+['src','href','data-src','data'].forEach(function(k){var v=e.getAttribute(k);if(v)o[k]=safeUrl(v);});if(e.currentSrc)o.currentSrc=safeUrl(e.currentSrc);if(e.hasAttribute('data-ad-slot'))o.adSlot=true;return o;}
+function chain(e){var out=[];for(var i=0;e&&i<6&&e!==document.body&&e!==document.documentElement;i++,e=e.parentElement)out.push(info(e));return out;}
+function collect(){
+var w=document.documentElement.clientWidth||innerWidth,h=innerHeight, hits=[], bottom=[], seen=[];
+function eligible(e){return e&&e!==document.body&&e!==document.documentElement&&!panel.contains(e)&&!(result&&result.contains(e));}
+function add(e,reason){if(!eligible(e)||seen.indexOf(e)>=0)return;seen.push(e);hits.push({reason:reason,layers:chain(e)});}
+var samples=[.15,.5,.85], ys=[.72,.84,.92,.97,.99];
+ys.forEach(function(y){samples.forEach(function(x){var px=Math.min(w-1,Math.max(0,Math.floor(w*x))),py=Math.min(h-1,Math.max(0,Math.floor(h*y)));var e=document.elementFromPoint(px,py);if(eligible(e)&&bottom.length<15)bottom.push({point:[px,py],layers:chain(e)});});});
+var nodes=document.querySelectorAll('iframe,img,ins,object,embed,canvas,[data-ad-slot],[id],[class]');
+for(var i=0;i<nodes.length&&hits.length<24;i++){var e=nodes[i];if(!eligible(e))continue;var r=e.getBoundingClientRect();if(r.width<20||r.height<15||r.bottom<=0||r.top>=h||r.right<=0||r.left>=w)continue;var s=getComputedStyle(e);if(s.display==='none'||s.visibility==='hidden')continue;var attrs=[e.id,typeof e.className==='string'?e.className:'',e.getAttribute('src'),e.getAttribute('data-src'),e.getAttribute('href')].join(' ');
+if(adPattern.test(attrs)||e.hasAttribute('data-ad-slot'))add(e,'ad-signature');
+else if(e.tagName==='IFRAME')add(e,'visible-iframe');
+else if((s.position==='fixed'||s.position==='sticky')&&r.bottom>=h*.65&&r.width>=w*.35)add(e,'bottom-overlay');
+}
+return {version:'2.0.0',host:location.hostname,path:location.pathname,viewport:[w,h],dpr:devicePixelRatio,candidates:hits,bottom:bottom};
+}
+function button(t,fn){var b=document.createElement('button');b.type='button';b.textContent=t;b.style.cssText='background:#fff!important;color:#222!important;font:13px sans-serif!important;border:1px solid #777!important;padding:5px!important;margin:2px!important;';b.onclick=fn;return b;}
+function close(){if(result&&result.parentNode)result.parentNode.removeChild(result);result=null;}
+function show(data){close();result=document.createElement('div');result.style.cssText='position:fixed!important;right:3%!important;top:8%!important;width:94%!important;max-height:78vh!important;z-index:2147483647!important;background:#fff!important;color:#222!important;border:1px solid #777!important;padding:6px!important;box-sizing:border-box!important;';var t=document.createElement('textarea');t.readOnly=true;t.value=JSON.stringify(data,null,1);t.style.cssText='width:100%!important;height:55vh!important;box-sizing:border-box!important;background:white!important;color:black!important;font:12px monospace!important;';result.appendChild(t);var copy=button('コピー',function(){t.focus();t.select();t.setSelectionRange(0,t.value.length);try{copy.textContent=document.execCommand('copy')?'コピー済':'長押しでコピー';}catch(e){copy.textContent='長押しでコピー';}});result.appendChild(copy);result.appendChild(button('閉じる',close));document.body.appendChild(result);}
+function start(){if(!document.body||document.getElementById(id))return;panel=document.createElement('div');panel.id=id;panel.style.cssText='position:fixed!important;right:0!important;top:30%!important;z-index:2147483647!important;background:transparent!important;';panel.appendChild(button('広告診断 v2',function(){try{show(collect());}catch(e){show({error:String(e)});}}));panel.appendChild(button('×',function(){close();if(panel.parentNode)panel.parentNode.removeChild(panel);}));document.body.appendChild(panel);}
+if(document.body)start();else document.addEventListener('DOMContentLoaded',start);
 })();
