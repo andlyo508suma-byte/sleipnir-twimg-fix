@@ -5,7 +5,7 @@
 // @description:ja 広告専用枠を起動直後に非表示。記事画像を保護。外部通信なし。
 // @include https://*/*
 // @include http://*/*
-// @version 1.1.0
+// @version 1.2.0
 // ==/UserScript==
 (function(){
 'use strict';
@@ -24,31 +24,41 @@ hosts.forEach(function(h){
 var rule=css.join(',\n')+'{display:none!important;}';
 
 function kinisokuOverlay(e,w,h,r,s){
- return /^img_[a-z0-9]{30,}$/i.test(e.id||'') &&
+ return /^img_[a-z0-9]{25,}$/i.test(e.id||'') &&
  s.position==='fixed' && Number(s.zIndex)>=2147483640 &&
- r.width>=w*.9 && r.height>=35 && r.height<=h*.35 &&
- Math.abs(r.bottom-h)<=12 &&
+ r.width>=w*.25 && r.height>=30 && r.height<=h*.85 &&
+ Math.abs(r.bottom-h)<=Math.max(24,h*.08) &&
  !!e.querySelector('span[id] iframe') &&
  !e.querySelector('form,input,textarea,article,main,video');
 }
 function installKinisoku(){
  if(location.hostname!=='blog.livedoor.jp'||!/^\/kinisoku\//.test(location.pathname))return;
- var pending=false;
+ var marker='data-chapi-kini-overlay';
+ var sheet=document.createElement('style');
+ sheet.textContent='div['+marker+']{display:none!important;}';
+ (document.head||document.documentElement).appendChild(sheet);
  function scan(){
- pending=false;
- var w=document.documentElement.clientWidth||innerWidth,h=innerHeight;
+ var w=window.visualViewport?window.visualViewport.width:innerWidth;
+ var h=window.visualViewport?window.visualViewport.height:innerHeight;
  var nodes=document.querySelectorAll('div[id^="img_"]');
  for(var i=0;i<nodes.length;i++){
  var e=nodes[i];
- if(kinisokuOverlay(e,w,h,e.getBoundingClientRect(),getComputedStyle(e)))e.style.setProperty('display','none','important');
+ if(e.hasAttribute(marker))continue;
+ if(kinisokuOverlay(e,w,h,e.getBoundingClientRect(),getComputedStyle(e)))e.setAttribute(marker,'1');
  }
  }
- function queue(){if(!pending){pending=true;requestAnimationFrame(scan);}}
  scan();
+ var pending=false;
+ function queue(){if(!pending){pending=true;requestAnimationFrame(function(){pending=false;scan();});}}
  var observer=new MutationObserver(queue);
  observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['id','style','class']});
  window.addEventListener('resize',queue);
+ window.addEventListener('scroll',queue,{passive:true});
+ window.addEventListener('pageshow',queue);
+ window.addEventListener('load',queue);
+ setTimeout(scan,500);setTimeout(scan,1500);setTimeout(scan,3500);
 }
+
 
 function install(){
  if(!document.documentElement)return false;
