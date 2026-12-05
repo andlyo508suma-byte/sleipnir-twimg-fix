@@ -5,7 +5,7 @@
 // @description:ja 広告専用枠を起動直後に非表示。記事画像を保護。外部通信なし。
 // @include https://*/*
 // @include http://*/*
-// @version 1.0.0
+// @version 1.1.0
 // ==/UserScript==
 (function(){
 'use strict';
@@ -22,6 +22,34 @@ hosts.forEach(function(h){
  });
 });
 var rule=css.join(',\n')+'{display:none!important;}';
+
+function kinisokuOverlay(e,w,h,r,s){
+ return /^img_[a-z0-9]{30,}$/i.test(e.id||'') &&
+ s.position==='fixed' && Number(s.zIndex)>=2147483640 &&
+ r.width>=w*.9 && r.height>=35 && r.height<=h*.35 &&
+ Math.abs(r.bottom-h)<=12 &&
+ !!e.querySelector('span[id] iframe') &&
+ !e.querySelector('form,input,textarea,article,main,video');
+}
+function installKinisoku(){
+ if(location.hostname!=='blog.livedoor.jp'||!/^\/kinisoku\//.test(location.pathname))return;
+ var pending=false;
+ function scan(){
+ pending=false;
+ var w=document.documentElement.clientWidth||innerWidth,h=innerHeight;
+ var nodes=document.querySelectorAll('div[id^="img_"]');
+ for(var i=0;i<nodes.length;i++){
+ var e=nodes[i];
+ if(kinisokuOverlay(e,w,h,e.getBoundingClientRect(),getComputedStyle(e)))e.style.setProperty('display','none','important');
+ }
+ }
+ function queue(){if(!pending){pending=true;requestAnimationFrame(scan);}}
+ scan();
+ var observer=new MutationObserver(queue);
+ observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['id','style','class']});
+ window.addEventListener('resize',queue);
+}
+
 function install(){
  if(!document.documentElement)return false;
  if(!document.getElementById(id)){
@@ -33,6 +61,7 @@ function install(){
 if(!install()){var wait=new MutationObserver(function(){if(install())wait.disconnect();});wait.observe(document,{childList:true,subtree:true});}
 document.addEventListener('DOMContentLoaded',install);
 window.addEventListener('pageshow',install);
+if(document.documentElement)installKinisoku();else document.addEventListener('DOMContentLoaded',installKinisoku);
 // Only reinsert the stylesheet if the page removes it; no whole-page polling.
 if(document.documentElement){var root=document.head||document.documentElement;
  var guard=new MutationObserver(function(){if(!document.getElementById(id))install();});
