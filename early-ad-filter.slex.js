@@ -5,7 +5,7 @@
 // @description:ja 広告専用枠を起動直後に非表示。記事画像を保護。外部通信なし。
 // @include https://*/*
 // @include http://*/*
-// @version 1.2.0
+// @version 1.3.0
 // ==/UserScript==
 (function(){
 'use strict';
@@ -15,13 +15,20 @@ var anige=/(^|\.)anige-sokuhouvip\.com$/i.test(location.hostname);
 var hosts=['re-n-ai.com','media.re-n-ai.com','googleads.g.doubleclick.net','tpc.googlesyndication.com','pagead2.googlesyndication.com','ad.doubleclick.net'];
 var css=['ins.adsbygoogle','iframe[id^="google_ads_iframe_"]','iframe[id^="aswift_"]'];
 if(anige)css.push('.rn-slot');
+if(location.hostname==='blog.livedoor.jp' && /^\/kinisoku\//.test(location.pathname)){
+ css.push('div[id="img_dggnaog7a6a6g75awygsgaagg7gwawac2ygaa9agg72da9gw"]');
+ css.push('div[id^="img_dggnaog"] span[id^="fykffqwzlc"] iframe');
+ css.push('span[id^="fykffqwzlc"][class^="fykffqwzlc"] > div > iframe');
+ // Structural rule only for the observed ad family, not arbitrary fixed elements.
+ css.push('div[id^="img_dggnaog"]:has(span[id^="fykffqwzlc"] iframe)');
+}
 hosts.forEach(function(h){
  ['iframe[src]','img[src]','img[data-src]'].forEach(function(t){
  var a=t.slice(t.indexOf('[')+1,-1),tag=t.slice(0,t.indexOf('['));
  ['https://','http://','//'].forEach(function(p){css.push(tag+'['+a+'^="'+p+h+'/"]');});
  });
 });
-var rule=css.join(',\n')+'{display:none!important;}';
+var rule=css.map(function(s){return s+'{display:none!important;}';}).join('\n');
 
 function kinisokuOverlay(e,w,h,r,s){
  return /^img_[a-z0-9]{25,}$/i.test(e.id||'') &&
