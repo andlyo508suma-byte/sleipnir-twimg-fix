@@ -5,7 +5,7 @@
 // @include https://www.anige-sokuhouvip.com/*
 // @include http://anige-sokuhouvip.com/*
 // @include https://anige-sokuhouvip.com/*
-// @version 1.1.0
+// @version 1.2.0
 // ==/UserScript==
 (function(){
 'use strict';
@@ -22,11 +22,10 @@ function chain(e){var a=[];for(var i=0;e&&e!==document.body&&i<8;e=e.parentEleme
 function slot(e){return e.closest('[class*="smac-wrap-"],.rn-slot,div[id^="bnc_ad_"],[id^="gn_delivery_"]')||e;}
 function group(e){
  var s=slot(e);
- // Outer carousel takes precedence over its individual delivery containers.
  return s.closest('[class*="smac-wrap-"]')||s;
 }
 function status(){
- var ids=['chapi-global-overlay-v1','chapi-global-overlay-v11','chapi-rn-ad-filter-v2','chapi-confirmed-ad-only-v2','chapi-early-ad-filter-v1'];
+ var ids=['chapi-global-overlay-v1','chapi-global-overlay-v11','chapi-global-overlay-v12','chapi-rn-ad-filter-v2','chapi-confirmed-ad-only-v2','chapi-early-ad-filter-v1'];
  var rules=ids.map(function(id){var s=document.getElementById(id);return {id:id,present:!!s,cssActive:!!(s&&s.sheet)};});
  var n=document.querySelectorAll('[class*="smac-wrap-"],.rn-slot,div[id^="bnc_ad_"],div[id^="gn_delivery_"]'),a=[];
  for(var i=0;i<n.length&&a.length<32;i++){
@@ -51,19 +50,19 @@ function collect(){
   rows.push({score:score,element:e});
  }
  rows.sort(function(a,b){return b.score-a.score;});
- return {version:'1.1.0',host:location.hostname,path:location.pathname,viewport:[innerWidth,innerHeight],filterStatus:status(),totalCandidates:rows.length,media:rows.slice(0,20).map(function(x){return chain(x.element);})};
+ return {version:'1.2.0',host:location.hostname,path:location.pathname,viewport:[innerWidth,innerHeight],filterStatus:status(),totalCandidates:rows.length,media:rows.slice(0,20).map(function(x){return chain(x.element);})};
 }
 function start(){
- if(document.getElementById('chapi-anige-diag-v11'))return;
- var b=document.createElement('button');b.id='chapi-anige-diag-v11';b.type='button';b.textContent='広告情報取得';
- b.style.cssText='position:fixed;right:0;top:25%;z-index:2147483647;background:white;color:black;padding:8px;font-size:13px';
+ if(document.getElementById('chapi-anige-diag-v12'))return;
+ var b=document.createElement('button');b.id='chapi-anige-diag-v12';b.type='button';b.textContent='広告情報取得';
+ b.style.cssText='display:block!important;position:fixed!important;right:4px!important;top:25%!important;z-index:2147483647!important;background:white!important;color:black!important;padding:8px!important;font-size:13px!important;visibility:visible!important;opacity:1!important';
  b.onclick=function(){
   var t=document.createElement('textarea');t.value=JSON.stringify(collect(),null,1);t.readOnly=true;
   t.style.cssText='position:fixed;top:8%;left:3%;width:94%;height:55vh;z-index:2147483647;background:white;color:black;font-size:12px';document.body.appendChild(t);t.focus();t.select();
   try{document.execCommand('copy');}catch(e){}
   b.textContent='閉じる';b.onclick=function(){t.remove();b.remove();};
  };
- document.body.appendChild(b);
+ document.documentElement.appendChild(b);
 }
 if(document.body)start();else document.addEventListener('DOMContentLoaded',start);
 })();
