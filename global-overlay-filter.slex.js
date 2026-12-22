@@ -4,7 +4,7 @@
 // @description:ja 広告元・既知広告構造を確認した画面固定広告・確認済みスライド広告を隠す。普通の画像・漫画・リンクを保護。
 // @include http://*/*
 // @include https://*/*
-// @version 1.1.0
+// @version 1.2.0
 // ==/UserScript==
 (function(){
 'use strict';
@@ -32,8 +32,6 @@ function adMedia(m){
  if(m.tagName==='IFRAME'&&/^(google_ads_iframe_|aswift_\d|bnc_ad_)/.test(id))return true;
  return ['src','data-src'].some(function(a){var v=m.getAttribute(a);return !!v&&adHost(v);});
 }
-// LMADPS: confirmed from the Android device's actual DOM.
-// Match the image host AND click host; collapse only the dedicated ad wrapper.
 function hostIs(v,h){
  try{return new URL(v,location.href).hostname.toLowerCase()===h;}catch(e){return false;}
 }
@@ -76,7 +74,6 @@ function allowed(o,m,w,h){
  if(!(adMedia(m)||(Number(getComputedStyle(o).zIndex)>=2147483640&&randomFamily(m,o))))return false;
  var r=o.getBoundingClientRect(),q=m.getBoundingClientRect();
  if(q.width<r.width*.60||q.height<r.height*.55)return false;
- // Do not hide a site container with unrelated media or ordinary navigation.
  var others=o.querySelectorAll('iframe,img,video,canvas');
  for(var j=0;j<others.length;j++){
   var x=others[j];if(x===m||adMedia(x))continue;
@@ -105,10 +102,9 @@ function scan(){
 }
 function queue(){if(!pending){pending=true;requestAnimationFrame(scan);}}
 function start(){
- if(document.getElementById('chapi-global-overlay-v11'))return;
- var s=document.createElement('style');s.id='chapi-global-overlay-v11';
+ if(document.getElementById('chapi-global-overlay-v12'))return;
+ var s=document.createElement('style');s.id='chapi-global-overlay-v12';
  s.textContent='['+marker+'],['+inlineMarker+']{display:none!important}';
- // Known dedicated slot on Anige only: hide it before the slides render.
  if(/^(www\.)?anige-sokuhouvip\.com$/i.test(location.hostname))s.textContent+=' .smac-wrap-18971{display:none!important}';
  (document.head||document.documentElement).appendChild(s);
  scan();
